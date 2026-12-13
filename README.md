@@ -4,6 +4,15 @@ Running PyTorch **ExecuTorch** models on the **Qualcomm Hexagon NPU** of a Snapd
 Windows-on-ARM laptop, plus groundwork for a **Mixture-of-Experts (MoE) pipeline** on the Qualcomm
 QNN/HTP backend.
 
+**Problem.** Laptop NPUs promise private, low-power on-device AI, but ExecuTorch's Qualcomm backend
+was built and tested for Android and Linux; on Windows on ARM its runner crashed after every
+inference, and there is no Mixture-of-Experts path for the NPU at all.
+
+**Headline result.** After fixing the Windows runner crash and backend registration (patches in
+[`patches/`](patches/)), Qwen3-0.6B decodes at
+**47.9 tokens/s** and Whisper-small transcribes at **10.1% WER** (10 LibriSpeech clips) entirely on the
+Hexagon NPU, each compiled to a single QNN delegate call with zero CPU kernels.
+
 | | |
 |---|---|
 | Device | Dell Latitude 7455: Snapdragon X Elite X1E80100, 32 GB, Windows 11 ARM64 |
@@ -180,6 +189,16 @@ LEARNINGS.md  everything learned, from the start (read this first)
 results/    runner, benchmark, build and export logs (DeepLab, LLM, STT)
 ```
 
+## Limitations and what is not done yet
+
+- **MoE on the NPU is a design, not an implementation.** The plan is in
+  [`docs/moe-pipeline-brainstorm.md`](docs/moe-pipeline-brainstorm.md); no MoE model runs yet.
+- **Small accuracy checks.** DeepLab v3 accuracy uses 20 VOC images, and is optimistic because
+  calibration also drew from the validation set. Whisper WER uses 10 LibriSpeech clips. Phi-4-mini
+  is scored on 10 of our own prompts.
+- **One device** (Snapdragon X Elite X1E80100) and one ExecuTorch / QAIRT version pair; no
+  comparison against other runtimes on the same laptop.
+
 ## Not included
 
 No model weights, `.pte` files, datasets, or Qualcomm SDK binaries (`QnnHtp.dll`, Hexagon `.so`).
@@ -194,3 +213,15 @@ Get QAIRT from Qualcomm under its own license.
 5. Clear `CMAKE_GENERATOR*`, then `cmd /c "powershell -File backends\qualcomm\scripts\build.ps1 -Release > build.log 2>&1"`
 6. `python -m examples.qualcomm.scripts.deeplab_v3 --build_folder build-x86_64-windows --soc_model SC8380XP --backend htp --compile_only --download`
 7. Put the ARM64 runner, backend DLL, QNN ARM64 DLLs and v73 skel in one folder with the `.pte` and run `qnn_executor_runner.exe`.
+
+## Citation
+
+```bibtex
+@software{narayanan2026executorchqnn,
+  title  = {{ExecuTorch} on the {Snapdragon X Elite} {Hexagon} {NPU}: Windows Fixes, Benchmarks and an {MoE} Pipeline Design},
+  author = {Narayanan V, Soorya},
+  year   = {2026},
+  note   = {MeetingGraph app by RP-1106},
+  url    = {https://github.com/Soorya2201/Executorch_MOE_Qualcomm}
+}
+```
